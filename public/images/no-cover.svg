@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 450" width="300" height="450">
+  <rect width="300" height="450" fill="#e6efef"/>
+  <rect width="22" height="450" fill="#006b6b"/>
+  <g fill="none" stroke="#006b6b" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M161 170c-16-13-38-17-62-15v88c24-2 46 2 62 15 16-13 38-17 62-15v-88c-24-2-46 2-62 15z"/>
+    <path d="M161 170v88"/>
+  </g>
+  <text x="161" y="315" text-anchor="middle" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="25" fill="#002c2c">Χωρίς εξώφυλλο</text>
+</svg>

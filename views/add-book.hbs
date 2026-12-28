@@ -29,6 +29,9 @@
             <option value="Αγγλικά">Αγγλικά</option>
         </select>
         <br>
+        <label for="book_cover_url">Σύνδεσμος εξωφύλλου (προαιρετικά)</label><br>
+        <input type="url" name="book[cover_url]" id="book_cover_url" placeholder="https://..." pattern="https://.+"
+            title="Ο σύνδεσμος της εικόνας πρέπει να ξεκινά με https://"><br>
         {{#if message}}
         <div class="error-message" role="alert">
             {{message}}
@@ -39,11 +42,6 @@
             {{success}}
         </div>
         {{/if}}<br>
-        Προσθήκη Εξωφύλλου (όριο 2 MB) <br><br>
-        {{!-- <input class="simple-file-upload" data-preview="true" name="book[cover_url]" id="book_cover_url"
-            tag="book_covers" data-accepted="image/*" data-maxFileSize="2"><br><br> --}}
         <button type="submit" value="submit" id="submit">Προσθήκη Βιβλίου</button>
     </form>
 </div>
-
-<script src="add_book_script.js"></script>

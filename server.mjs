@@ -10,24 +10,6 @@ import bcrypt from 'bcrypt'
 let db = await import('./database-checks.mjs')
 import greekUtils from 'greek-utils';
 
-const multerStorage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        cb(null, `./user-data/uploads/`);
-    },
-    filename: (req, file, cb) => {
-        cb(null, `${draftIndex}_${req.session.loggedUserId}_${file.fieldname}.pdf`);
-    },
-});
-
-const multerFilter = (req, file, cb) => {
-    if (file.mimetype.split("/")[1] === "pdf") {
-        cb(null, true);
-    } else {
-        cb(null, false);
-    }
-};
-
-const upload = multer({ storage: multerStorage, fileFilter: multerFilter })
 const multer1 = multer();
 
 //Έλεγχοι δικαιωμάτων. Μπαίνουν πριν από κάθε άλλο χειριστή, ώστε ένα μη εξουσιοδοτημένο αίτημα να σταματά εδώ
@@ -52,9 +34,6 @@ app.use(Session);
 app.use(express.urlencoded({ extended: true }));
 
 
-let returnTo = "/";
-let draftIndex = 0 //Για την αρίθμηση αιτημάτων και το αντίστοιχο όνομα των αρχείων που ανεβαίνουν
-
 console.log(process.env.PORT)
 // Εκκίνηση του εξυπηρετητή
 const PORT = process.env.PORT || 8000
@@ -69,7 +48,7 @@ app.get("/", (req, result) => {
             console.log(err.message);
         }
         else {
-            returnTo = req.originalUrl;
+            req.session.returnTo = req.originalUrl;
             result.render('index', {
                 books: res.rows,
                 layout: req.session.loggedUserId ? (req.session.loggedUserRole == 'admin' ? "main-admin" : "main-user") : "main"
@@ -94,7 +73,7 @@ app.get("/admin", (req, result) => {
                 console.log(err.message);
             }
             else {
-                returnTo = req.originalUrl;
+                req.session.returnTo = req.originalUrl;
                 result.render('admin', {
                     drafts: res.rows,
                     layout: "main-admin"
@@ -113,7 +92,7 @@ app.get("/best-sellers", (req, result) => {
             console.log(err.message);
         }
         else {
-            returnTo = req.originalUrl;
+            req.session.returnTo = req.originalUrl;
             result.render('best-sellers', {
                 books: res.rows,
                 page_title: 'Best Sellers',
@@ -133,7 +112,7 @@ app.get('/book/:title', (req, result) => {
         }
         else {
             details = res.rows[0];
-            returnTo = req.originalUrl;
+            req.session.returnTo = req.originalUrl;
             result.render('book', {
                 title: details.title, pages: details.pages, author: details.name, normal_title: details.normal_title, description: details.description, isbn: details.isbn, price: details.price, category: details.category, release_year: details.release_year, language: details.language, cover: details.cover,
                 layout: req.session.loggedUserId ? (req.session.loggedUserRole == 'admin' ? "main-admin" : "main-user") : "main"
@@ -147,10 +126,10 @@ app.get('/book/:title', (req, result) => {
 app.get("/category/:category", (req, result) => {
     sql.query(`SELECT * FROM book WHERE category=$1`, [req.params.category], (err, res) => {
         if (err) {
-            result.redirect(returnTo);
+            result.redirect(req.session.returnTo || '/');
         }
         else {
-            returnTo = req.originalUrl;
+            req.session.returnTo = req.originalUrl;
             result.render('category', {
                 books: res.rows,
                 page_title: req.params.category,
@@ -167,7 +146,7 @@ app.get('/drafts/:id', (req, result) => {
     }
 
     const showDraft = () => {
-        returnTo = req.originalUrl;
+        req.session.returnTo = req.originalUrl;
         sql.query(`SELECT * FROM draft JOIN suggests on draft.id=suggests.id JOIN users on users.afm=suggests.afm WHERE draft.id=$1`, [req.params.id], (err, res) => {
             if (err || !res.rows.length) {
                 result.redirect('/')
@@ -197,7 +176,7 @@ app.get('/drafts/:id', (req, result) => {
 
 //Σελίδα επεξεργασίας δεδομένων χρήστη από admin
 app.get('/editprofile/:afm', (req, result) => {
-    returnTo = req.originalUrl;
+    req.session.returnTo = req.originalUrl;
     if (req.session.loggedUserRole != 'admin') {
         result.redirect("/");
     }
@@ -225,7 +204,7 @@ app.get("/latest", (req, result) => {
             console.log(err.message);
         }
         else {
-            returnTo = req.originalUrl;
+            req.session.returnTo = req.originalUrl;
             result.render('latest', {
                 books: res.rows,
                 page_title: 'Νέες κυκλοφορίες',
@@ -275,7 +254,7 @@ app.get("/mydrafts", (req, result) => {
                 console.log(err.message);
             }
             else {
-                returnTo = req.originalUrl;
+                req.session.returnTo = req.originalUrl;
                 result.render('mydrafts', {
                     drafts: res.rows,
                     layout: "main-user"
@@ -288,7 +267,7 @@ app.get("/mydrafts", (req, result) => {
 
 //Προβολή προσωπικών στοιχείων
 app.get('/profile', (req, result) => {
-    returnTo = req.originalUrl;
+    req.session.returnTo = req.originalUrl;
     if (!req.session.loggedUserId) {
         result.redirect("/login");
     }
@@ -311,20 +290,12 @@ app.get('/profile', (req, result) => {
 
 //Σελίδα αίτησης δημοσίευσης έργου από χρήστη
 app.get("/publish", (req, res) => {
-    returnTo = req.originalUrl;
+    req.session.returnTo = req.originalUrl;
     if (!req.session.loggedUserId) {
         res.redirect("/login");
     }
     else {
-        sql.query(`SELECT id FROM draft ORDER BY ID DESC LIMIT 1`, (err, drafts) => {
-            if (err) {
-                console.log(err.message);
-                return res.redirect('/');
-            }
-            //Αν δεν υπάρχει ακόμα κανένα αίτημα, η αρίθμηση ξεκινά από το 0
-            draftIndex = drafts.rows.length ? parseInt(drafts.rows[0].id) + 1 : 0;
-            res.render("publish", { layout: req.session.loggedUserRole == 'admin' ? "main-admin" : "main-user" });
-        })
+        res.render("publish", { layout: req.session.loggedUserRole == 'admin' ? "main-admin" : "main-user" });
     }
 })
 
@@ -342,7 +313,7 @@ app.get("/review/:id", (req, result) => {
                     result.redirect('/');
                 }
                 else {
-                    result.redirect(returnTo);
+                    result.redirect(req.session.returnTo || '/');
                 }
             });
         }
@@ -353,7 +324,7 @@ app.get("/review/:id", (req, result) => {
                     result.redirect('/');
                 }
                 else {
-                    result.redirect(returnTo);
+                    result.redirect(req.session.returnTo || '/');
                 }
             });
         }
@@ -361,11 +332,11 @@ app.get("/review/:id", (req, result) => {
         if (action == 'delete') {
             sql.query(`DELETE FROM suggests WHERE id=$1`, [req.params.id], (err, res) => {
                 if (err) {
-                    return result.redirect(returnTo);
+                    return result.redirect(req.session.returnTo || '/');
                 }
                 sql.query(`DELETE FROM draft WHERE id=$1`, [req.params.id], (err, res) => {
                     if (err) {
-                        result.redirect(returnTo);
+                        result.redirect(req.session.returnTo || '/');
                     }
                     else {
                         result.redirect('/admin');
@@ -388,10 +359,10 @@ app.get('/search', (req, result) => {
                     OR name like $1`
     sql.query(query, [searchTerm], (err, res) => {
         if (err) {
-            result.redirect(returnTo);
+            result.redirect(req.session.returnTo || '/');
         }
         else {
-            returnTo = req.originalUrl;
+            req.session.returnTo = req.originalUrl;
             result.render('results', {
                 books: res.rows,
                 page_title: 'Αποτελέσματα Αναζήτησης',
@@ -459,9 +430,16 @@ app.post('/auth', (req, result) => {
         else {
             const match = bcrypt.compare(req.body.password, user.password, (err, match) => {
                 if (match) {
-                    req.session.loggedUserId = user.afm;
-                    req.session.loggedUserRole = user.is_admin ? "admin" : "user";
-                    result.redirect(returnTo);
+                    const returnTo = req.session.returnTo || '/';
+                    //Νέο αναγνωριστικό συνεδρίας στη σύνδεση, ώστε να μη συνεχίζει να ισχύει αυτό που υπήρχε πριν
+                    req.session.regenerate((err) => {
+                        if (err) {
+                            return result.render("login", { message: 'Προέκυψε κάποιο πρόβλημα. Προσπαθήστε ξανά' });
+                        }
+                        req.session.loggedUserId = user.afm;
+                        req.session.loggedUserRole = user.is_admin ? "admin" : "user";
+                        result.redirect(returnTo);
+                    });
                 }
                 else {
                     result.render("login", { message: 'Ο κωδικός πρόσβασης είναι λάθος' })
@@ -537,7 +515,7 @@ app.post('/results', (req, result) => {
 
     sql.query(query, values, (err, res) => {
         if (err) {
-            result.redirect(returnTo);
+            result.redirect(req.session.returnTo || '/');
         }
         else {
             result.render('results', {
@@ -573,14 +551,10 @@ app.post("/updateprofile/:afm", requireAdmin, (req, result) => {
 app.post("/upload", requireLogin, multer1.none(), (req, result) => {
     let todaysDate = new Date();
     todaysDate = convertDate(todaysDate);
+    //Ο αριθμός του αιτήματος υπολογίζεται μέσα στο INSERT, ώστε δύο υποβολές να μην πάρουν ποτέ τον ίδιο
     const qry1 = {
-        text: `INSERT INTO draft (id, title, category, words, comments, post_date, abstract, analysis, snippet) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        values: [draftIndex, req.body.title, req.body.category, req.body.wordsum, req.body.comments, todaysDate, req.body.abstract, req.body.analysis, req.body.snippet]
-    }
-
-    const qry2 = {
-        text: `INSERT INTO suggests (afm, id) VALUES ($1, $2)`,
-        values: [req.session.loggedUserId, draftIndex]
+        text: `INSERT INTO draft (id, title, category, words, comments, post_date, abstract, analysis, snippet) VALUES ((SELECT COALESCE(MAX(id), -1) + 1 FROM draft), $1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+        values: [req.body.title, req.body.category, req.body.wordsum, req.body.comments, todaysDate, req.body.abstract, req.body.analysis, req.body.snippet]
     }
 
     const uploadFailed = () => result.render("publish", { layout: "main-user", message: "Προέκυψε κάποιο πρόβλημα. Ελέγξτε τα στοιχεία σας και προσπαθήστε ξανά" });
@@ -590,8 +564,11 @@ app.post("/upload", requireLogin, multer1.none(), (req, result) => {
         if (err) {
             return uploadFailed();
         }
+        const qry2 = {
+            text: `INSERT INTO suggests (afm, id) VALUES ($1, $2)`,
+            values: [req.session.loggedUserId, res.rows[0].id]
+        }
         sql.query(qry2, (err, res) => {
-            draftIndex += 1;
             if (err) {
                 return uploadFailed();
             }

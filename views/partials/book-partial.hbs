@@ -1,6 +1,6 @@
 <div class="best-seller">
     <a href="/book/{{title}}">
-        <img src="{{cover}}" alt="{{normal_title}}">
+        <img src="{{#if cover}}{{cover}}{{else}}/images/no-cover.svg{{/if}}" alt="{{normal_title}}">
         <h3>{{normal_title}}</h3>
     </a>
 </div>

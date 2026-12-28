@@ -1,10 +1,14 @@
 <div class="book-container grid">
 
     <div class="book-cell">
-        <img src="{{cover}}" alt="εξώφυλλο του βιβλίου {{normal_titlos}}">
+        {{#if cover}}
+        <img src="{{cover}}" alt="εξώφυλλο του βιβλίου {{normal_title}}">
         <a href="{{cover}}" download=""><br><br>
             <button class="button1">Κατέβασε το εξώφυλλο του βιβλίου &nbsp;<i class="fa-solid fa-download"></i></button>
         </a>
+        {{else}}
+        <img src="/images/no-cover.svg" alt="Δεν υπάρχει εξώφυλλο για το βιβλίο {{normal_title}}">
+        {{/if}}
     </div>
     <div class="book-cell">
         <h1>{{normal_title}}</h1>

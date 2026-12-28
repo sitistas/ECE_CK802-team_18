@@ -316,12 +316,15 @@ app.get("/publish", (req, res) => {
         res.redirect("/login");
     }
     else {
-        sql.query(`SELECT id FROM draft ORDER BY ID DESC LIMIT 1`, (err, res) => {
-            draftIndex = parseInt(res.rows[0].id) + 1;
-            console.log(draftIndex);
+        sql.query(`SELECT id FROM draft ORDER BY ID DESC LIMIT 1`, (err, drafts) => {
+            if (err) {
+                console.log(err.message);
+                return res.redirect('/');
+            }
+            //Αν δεν υπάρχει ακόμα κανένα αίτημα, η αρίθμηση ξεκινά από το 0
+            draftIndex = drafts.rows.length ? parseInt(drafts.rows[0].id) + 1 : 0;
+            res.render("publish", { layout: req.session.loggedUserRole == 'admin' ? "main-admin" : "main-user" });
         })
-
-        res.render("publish", { layout: req.session.loggedUserRole == 'admin' ? "main-admin" : "main-user" });
     }
 })
 

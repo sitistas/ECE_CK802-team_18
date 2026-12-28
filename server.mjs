@@ -381,10 +381,20 @@ app.get("/signup", (req, res) => {
     }
 })
 
+//Ο σύνδεσμος εξωφύλλου καταλήγει σε src και href, οπότε δεχόμαστε μόνο https
+const isHttpsUrl = (value) => typeof value == 'string' && URL.canParse(value) && new URL(value).protocol == 'https:';
+
 //Προσθήκη βιβλίου από admin
 app.post("/add-book", requireAdmin, multer1.none(), (req, result) => {
     const failed = (message) => result.render('add-book', { message, layout: "main-admin" });
     const problem = 'Προέκυψε κάποιο πρόβλημα. Ελέγξτε τα στοιχεία σας και προσπαθήστε ξανά';
+
+    //Το εξώφυλλο είναι προαιρετικό
+    let cover = req.body.book?.cover_url || null;
+    if (typeof cover == 'string') { cover = cover.trim() || null; }
+    if (cover && !isHttpsUrl(cover)) {
+        return failed('Ο σύνδεσμος εξωφύλλου πρέπει να ξεκινά με https://');
+    }
 
     let title = (greekUtils.toGreeklish(req.body.normal_title)).toLowerCase();
     title = title.replace(/\s+/g, '-')
@@ -399,8 +409,7 @@ app.post("/add-book", requireAdmin, multer1.none(), (req, result) => {
 
             const query1 = {
                 text: 'INSERT INTO book (title, pages, normal_title, description, isbn, price, category, release_year, language, cover) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
-                //Η φόρμα δεν στέλνει προς το παρόν εξώφυλλο, οπότε μπορεί να λείπει
-                values: [title, req.body.pages, req.body.normal_title, req.body.description, req.body.isbn, req.body.price, req.body.category, req.body.release_year, req.body.language, req.body.book?.cover_url]
+                values: [title, req.body.pages, req.body.normal_title, req.body.description, req.body.isbn, req.body.price, req.body.category, req.body.release_year, req.body.language, cover]
             }
 
             const query2 = {
